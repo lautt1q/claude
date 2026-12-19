@@ -19,7 +19,8 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> HURT = reg("hurt");
     public static final RegistryObject<SoundEvent> DEATH = reg("death");
     public static final RegistryObject<SoundEvent> JUMPSCARE = reg("jumpscare");
-    public static final RegistryObject<SoundEvent> LAUGH = reg("laugh");
+    public static final RegistryObject<SoundEvent> DEATH_SCREAM = reg("death_scream");
+    public static final RegistryObject<SoundEvent> HOWL = reg("howl");
     public static final RegistryObject<SoundEvent> WHISPER = reg("whisper");
     public static final RegistryObject<SoundEvent> BREATH = reg("breath");
     public static final RegistryObject<SoundEvent> HEARTBEAT = reg("heartbeat");

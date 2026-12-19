@@ -11,7 +11,7 @@ public class SonrienteRenderer extends MobRenderer<SonrienteEntity, SonrienteMod
             new ResourceLocation(SonrienteMod.MODID, "textures/entity/sonriente.png");
 
     public SonrienteRenderer(EntityRendererProvider.Context ctx) {
-        super(ctx, new SonrienteModel<>(ctx.bakeLayer(SonrienteModel.LAYER)), 0.5F);
+        super(ctx, new SonrienteModel<>(ctx.bakeLayer(SonrienteModel.LAYER)), 0.8F);
         this.addLayer(new SonrienteGlowLayer(this));
     }
 

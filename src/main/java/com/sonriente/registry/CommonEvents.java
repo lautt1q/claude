@@ -28,8 +28,8 @@ public class CommonEvents {
 
     @SubscribeEvent
     public static void creativeTab(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
-            e.accept(ModItems.SONRIENTE_SPAWN_EGG);
-        }
+        if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(ModItems.SONRIENTE_SPAWN_EGG);
+        if (e.getTabKey() == CreativeModeTabs.COMBAT) e.accept(ModItems.HOLY_WATER);
+        if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(ModItems.ROSARY);
     }
 }

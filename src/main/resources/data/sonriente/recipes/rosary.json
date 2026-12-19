@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["NSN", "S S", " C "],
+  "key": {
+    "N": {"item": "minecraft:gold_nugget"},
+    "S": {"item": "minecraft:string"},
+    "C": {"item": "minecraft:gold_ingot"}
+  },
+  "result": {"item": "sonriente:rosary"}
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {"item": "minecraft:glass_bottle"}, {"item": "minecraft:glass_bottle"}, {"item": "minecraft:glass_bottle"},
+    {"item": "minecraft:water_bucket"}, {"item": "minecraft:gold_ingot"}, {"item": "minecraft:lapis_lazuli"}
+  ],
+  "result": {"item": "sonriente:holy_water", "count": 3}
+}

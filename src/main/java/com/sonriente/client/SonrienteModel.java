@@ -14,60 +14,105 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
- * Modelo 3D del Sonriente: cuello larguisimo, cabeza enorme palida con ojos saltones,
- * mandibula articulada (grito), brazos larguisimos y cuerpo negro.
- * Solo ~12 cubos => muy liviano para el render.
+ * Gusano negro segmentado con espinas (5 segmentos ondulantes, ~3.2 bloques),
+ * brazos delgados con dedos, y cabeza de carne roja con craneo ensanchado, orejas,
+ * ojos saltones, mandibula articulada con dientes, agujas radiales y pelos colgantes.
  */
 public class SonrienteModel<T extends SonrienteEntity> extends HierarchicalModel<T> {
     public static final ModelLayerLocation LAYER =
             new ModelLayerLocation(new ResourceLocation(SonrienteMod.MODID, "sonriente"), "main");
 
-    private final ModelPart root, body, neck, head, jaw, armL, armR, legL, legR;
+    private static final int[] SEG_U = {0, 50, 96, 138, 172};
+    private static final float[] SEG_W = {12, 11, 10, 8, 6};
+
+    private final ModelPart root, head, jaw, armL, armR, foreL, foreR;
+    private final ModelPart[] seg = new ModelPart[5];
+    private final ModelPart[] strands = new ModelPart[8];
 
     public SonrienteModel(ModelPart root) {
         this.root = root;
-        this.body = root.getChild("body");
-        this.legL = root.getChild("leg_l");
-        this.legR = root.getChild("leg_r");
-        this.neck = body.getChild("neck");
-        this.head = neck.getChild("head");
-        this.jaw = head.getChild("jaw");
-        this.armL = body.getChild("arm_l");
-        this.armR = body.getChild("arm_r");
+        seg[0] = root.getChild("seg1");
+        for (int i = 1; i < 5; i++) seg[i] = seg[i - 1].getChild("seg" + (i + 1));
+        head = seg[4].getChild("head");
+        jaw = head.getChild("jaw");
+        armL = seg[2].getChild("arm_l");
+        armR = seg[2].getChild("arm_r");
+        foreL = armL.getChild("fore");
+        foreR = armR.getChild("fore");
+        for (int i = 0; i < 8; i++) strands[i] = head.getChild("strand" + i);
     }
 
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
+        PartDefinition parent = mesh.getRoot();
 
-        root.addOrReplaceChild("leg_l", CubeListBuilder.create().texOffs(72, 22)
-                .addBox(-1.5F, 0F, -1.5F, 3, 14, 3), PartPose.offset(2.5F, 10F, 0F));
-        root.addOrReplaceChild("leg_r", CubeListBuilder.create().texOffs(72, 22).mirror()
-                .addBox(-1.5F, 0F, -1.5F, 3, 14, 3), PartPose.offset(-2.5F, 10F, 0F));
+        for (int i = 0; i < 5; i++) {
+            float w = SEG_W[i];
+            PartPose pose = i == 0 ? PartPose.offset(0F, 24F, 0F) : PartPose.offset(0F, -8F, 0F);
+            PartDefinition s = parent.addOrReplaceChild("seg" + (i + 1), CubeListBuilder.create()
+                    .texOffs(SEG_U[i], 0).addBox(-w / 2F, -8F, -w / 2F, w, 8F, w), pose);
+            float r = w / 2F;
+            for (int k = 0; k < 6; k++) {                       // espinas en dos anillos
+                float y = (k % 2 == 0) ? -6F : -2F;
+                s.addOrReplaceChild("sp" + k, CubeListBuilder.create().texOffs(190, 22)
+                        .addBox(r - 1F, -0.5F, -0.5F, 6F, 1F, 1F),
+                        PartPose.offsetAndRotation(0F, y, 0F, 0F, (float) Math.toRadians(k * 60), 0F));
+            }
+            if (i == 2) addArms(s);
+            if (i == 4) addHead(s);
+            parent = s;
+        }
+        return LayerDefinition.create(mesh, 256, 64);
+    }
 
-        PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 22)
-                .addBox(-6F, 0F, -3F, 12, 10, 6), PartPose.ZERO);
+    private static void addArms(PartDefinition seg3) {
+        for (int side = 0; side < 2; side++) {
+            float sx = side == 0 ? 5.2F : -5.2F;
+            PartDefinition arm = seg3.addOrReplaceChild(side == 0 ? "arm_l" : "arm_r", CubeListBuilder.create()
+                    .texOffs(168, 22).addBox(-1F, 0F, -1F, 2F, 9F, 2F), PartPose.offset(sx, -6F, 0F));
+            PartDefinition fore = arm.addOrReplaceChild("fore", CubeListBuilder.create()
+                    .texOffs(168, 22).addBox(-1F, 0F, -1F, 2F, 10F, 2F), PartPose.offset(0F, 9F, 0F));
+            for (int f = 0; f < 3; f++) {
+                fore.addOrReplaceChild("f" + f, CubeListBuilder.create().texOffs(178, 22)
+                        .addBox(-0.5F, 0F, -0.5F, 1F, 4F, 1F),
+                        PartPose.offsetAndRotation(-0.9F + 0.9F * f, 10F, 0F, 0.3F, 0F, (f - 1) * 0.25F));
+            }
+        }
+    }
 
-        body.addOrReplaceChild("arm_l", CubeListBuilder.create().texOffs(56, 22)
-                .addBox(-1.5F, -1F, -1.5F, 3, 22, 3), PartPose.offset(7.5F, 1F, 0F));
-        body.addOrReplaceChild("arm_r", CubeListBuilder.create().texOffs(56, 22).mirror()
-                .addBox(-1.5F, -1F, -1.5F, 3, 22, 3), PartPose.offset(-7.5F, 1F, 0F));
-
-        PartDefinition neck = body.addOrReplaceChild("neck", CubeListBuilder.create().texOffs(40, 22)
-                .addBox(-1.5F, -8F, -1.5F, 3, 8, 3), PartPose.ZERO);
-
-        PartDefinition head = neck.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 0)
-                .addBox(-5F, -12F, -4.5F, 10, 9, 9)
-                // ojos saltones (sobresalen de la cara)
-                .texOffs(80, 0).addBox(-4.5F, -11F, -6F, 4, 4, 2)
-                .texOffs(80, 0).addBox(0.5F, -11F, -6F, 4, 4, 2),
+    private static void addHead(PartDefinition seg5) {
+        PartDefinition head = seg5.addOrReplaceChild("head", CubeListBuilder.create()
+                .texOffs(0, 22).addBox(-6F, -12F, -5F, 12F, 5F, 10F)           // craneo ancho
+                .texOffs(46, 22).addBox(-5F, -7F, -4.5F, 10F, 4F, 9F)          // cara media
+                .texOffs(134, 22).addBox(-4.5F, -9F, -6.5F, 4F, 4F, 2F)        // ojo izq
+                .texOffs(134, 22).addBox(0.5F, -9F, -6.5F, 4F, 4F, 2F)         // ojo der
+                .texOffs(118, 22).addBox(6F, -11F, -2.5F, 2F, 6F, 5F)          // oreja
+                .texOffs(118, 22).addBox(-8F, -11F, -2.5F, 2F, 6F, 5F)         // oreja
+                .texOffs(148, 22).addBox(-4F, -3F, -4.5F, 8F, 2F, 1F),         // dientes superiores
                 PartPose.offset(0F, -8F, 0F));
 
-        // mandibula articulada (bisagra atras y abajo de la cabeza)
-        head.addOrReplaceChild("jaw", CubeListBuilder.create().texOffs(40, 0)
-                .addBox(-5F, 0F, -8F, 10, 4, 9), PartPose.offset(0F, -3F, 3.5F));
+        PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
+                .texOffs(86, 22).addBox(-4F, 0F, -7F, 8F, 8F, 7F)
+                .texOffs(148, 22).addBox(-3.5F, -2F, -7F, 7F, 2F, 1F),         // dientes inferiores
+                PartPose.offset(0F, -3F, 3.5F));
 
-        return LayerDefinition.create(mesh, 128, 64);
+        // agujas radiales (como en la imagen): salen del centro de la cabeza
+        float[] zAng = {0.0F, 0.45F, -0.45F, -0.9F, -1.35F, -1.75F, 3.14F, 2.7F, 3.6F, 4.05F, 4.5F, 2.25F};
+        for (int i = 0; i < zAng.length; i++) {
+            head.addOrReplaceChild("needle" + i, CubeListBuilder.create().texOffs(206, 22)
+                    .addBox(4F, -0.5F, -0.5F, 16F, 1F, 1F), PartPose.offsetAndRotation(0F, -8F, 0F, 0F, 0F, zAng[i]));
+        }
+        float[] yAng = {1.57F, -1.57F, 2.2F, -2.2F};
+        for (int i = 0; i < yAng.length; i++) {
+            head.addOrReplaceChild("needleY" + i, CubeListBuilder.create().texOffs(206, 22)
+                    .addBox(4F, -0.5F, -0.5F, 16F, 1F, 1F), PartPose.offsetAndRotation(0F, -9F + i, 0F, 0F, yAng[i], 0F));
+        }
+        // pelos colgantes
+        float[][] sp = {{-6, -8, -3}, {-6, -8, 2}, {6, -8, -3}, {6, -8, 2}, {-3, -11, 4.5F}, {3, -11, 4.5F}, {-5, -6, 4}, {5, -6, 4}};
+        for (int i = 0; i < 8; i++) {
+            head.addOrReplaceChild("strand" + i, CubeListBuilder.create().texOffs(184, 22)
+                    .addBox(-0.5F, 0F, -0.5F, 1F, 13F, 1F), PartPose.offset(sp[i][0], sp[i][1], sp[i][2]));
+        }
     }
 
     @Override
@@ -78,42 +123,52 @@ public class SonrienteModel<T extends SonrienteEntity> extends HierarchicalModel
     @Override
     public void setupAnim(T e, float limbSwing, float limbSwingAmount, float age, float netHeadYaw, float headPitch) {
         boolean watched = e.isWatched();
-        boolean aggro = e.isAggressive();
+        boolean stunned = e.isStunned();
+        boolean aggro = e.isAggressive() && !watched && !stunned;
 
-        // cabeza sigue al jugador + tics nerviosos / inclinacion creepy
+        // ondulacion del cuerpo de gusano
+        float spd = stunned ? 0.9F : aggro ? 0.34F : 0.07F;
+        float amp = stunned ? 0.32F : aggro ? 0.20F : 0.09F;
+        if (watched) { spd = 0.0F; amp = 0.04F; }
+        amp += limbSwingAmount * 0.15F;
+        for (int i = 0; i < 5; i++) {
+            float ph = age * spd + limbSwing * 0.9F - i * 0.9F;
+            seg[i].zRot = Mth.sin(ph) * amp * (i == 0 ? 0.5F : 1F);
+            seg[i].xRot = Mth.cos(ph * 0.8F) * amp * 0.6F + (aggro ? 0.07F : 0F);
+        }
+
+        // cabeza
         head.yRot = netHeadYaw * Mth.DEG_TO_RAD;
-        head.xRot = headPitch * Mth.DEG_TO_RAD + (watched ? 0.12F : 0F);
-        head.zRot = Mth.sin(age * 0.07F) * 0.10F
-                + (watched ? Mth.sin(age * 2.9F) * 0.05F * (Mth.sin(age * 0.37F) > 0.6F ? 1F : 0F) : 0F);
-        neck.xRot = Mth.sin(age * 0.04F) * 0.03F + (aggro ? 0.25F : 0F);
-        neck.zRot = Mth.sin(age * 0.05F + 1F) * 0.03F;
+        head.xRot = headPitch * Mth.DEG_TO_RAD + (watched ? 0.2F : 0F) + (aggro ? Mth.sin(age * 1.7F) * 0.06F : 0F);
+        head.zRot = Mth.sin(age * 0.9F) * (stunned ? 0.25F : aggro ? 0.06F : 0.02F)
+                + (watched && Mth.sin(age * 0.37F) > 0.6F ? Mth.sin(age * 2.9F) * 0.06F : 0F);
 
-        // mandibula: sonrisa entreabierta -> grito desencajado
-        float open = 0.10F + Mth.sin(age * 0.05F) * 0.03F;
-        if (watched) open = 0.75F;
-        else if (aggro) open = 0.55F + Mth.sin(age * 0.9F) * 0.30F;
+        // mandibula: boca siempre entreabierta, desencajada al gritar
+        float open = 0.45F + Mth.sin(age * 0.06F) * 0.05F;
+        if (watched) open = 1.0F;
+        else if (stunned) open = 1.1F + Mth.sin(age * 1.6F) * 0.2F;
+        else if (aggro) open = 0.85F + Mth.sin(age * 1.1F) * 0.35F;
         jaw.xRot = open;
 
-        // cuerpo
-        body.xRot = aggro ? 0.28F : 0.04F;
-        body.yRot = 0F;
+        // pelos
+        for (int i = 0; i < 8; i++) {
+            strands[i].xRot = Mth.sin(age * 0.1F + i) * 0.15F + (aggro ? -0.5F : 0F);
+            strands[i].zRot = Mth.sin(age * 0.08F + i * 1.3F) * 0.15F;
+        }
 
-        // piernas largas
-        float sw = Mth.cos(limbSwing * 0.6662F) * 1.1F * limbSwingAmount;
-        legL.xRot = sw;
-        legR.xRot = -sw;
-
-        // brazos: cuelgan balanceandose; al cazar se estiran hacia adelante
-        if (aggro && !watched) {
-            armL.xRot = -1.45F + Mth.sin(age * 0.6F) * 0.15F;
-            armR.xRot = -1.45F - Mth.sin(age * 0.6F) * 0.15F;
-            armL.zRot = -0.08F;
-            armR.zRot = 0.08F;
+        // brazos delgados
+        if (aggro) {
+            armL.xRot = -1.3F + Mth.sin(age * 0.6F) * 0.12F; armL.zRot = -0.15F;
+            armR.xRot = -1.3F - Mth.sin(age * 0.6F) * 0.12F; armR.zRot = 0.15F;
+            foreL.xRot = -0.2F; foreR.xRot = -0.2F;
+        } else if (stunned) {
+            armL.xRot = Mth.sin(age * 1.3F) * 0.9F; armL.zRot = -0.8F;
+            armR.xRot = Mth.cos(age * 1.3F) * 0.9F; armR.zRot = 0.8F;
+            foreL.xRot = -0.8F; foreR.xRot = -0.8F;
         } else {
-            armL.xRot = Mth.sin(age * 0.05F) * 0.05F - sw * 0.6F;
-            armR.xRot = Mth.sin(age * 0.05F + 2F) * 0.05F + sw * 0.6F;
-            armL.zRot = -0.06F - Mth.sin(age * 0.04F) * 0.03F;
-            armR.zRot = 0.06F + Mth.sin(age * 0.04F + 1F) * 0.03F;
+            armL.xRot = Mth.sin(age * 0.05F) * 0.05F; armL.zRot = -0.45F + Mth.sin(age * 0.06F) * 0.06F;
+            armR.xRot = Mth.sin(age * 0.05F + 2F) * 0.05F; armR.zRot = 0.45F + Mth.sin(age * 0.06F + 1F) * 0.06F;
+            foreL.xRot = -0.6F + Mth.sin(age * 0.12F) * 0.1F; foreR.xRot = -0.6F + Mth.sin(age * 0.12F + 2F) * 0.1F;
         }
     }
 }
