@@ -2,6 +2,7 @@ package com.sonriente.client;
 
 import com.sonriente.SonrienteMod;
 import com.sonriente.entity.SonrienteEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -82,18 +83,14 @@ public class SonrienteModel<T extends SonrienteEntity> extends HierarchicalModel
 
     private static void addHead(PartDefinition seg5) {
         PartDefinition head = seg5.addOrReplaceChild("head", CubeListBuilder.create()
-                .texOffs(0, 22).addBox(-6F, -12F, -5F, 12F, 5F, 10F)           // craneo ancho
-                .texOffs(46, 22).addBox(-5F, -7F, -4.5F, 10F, 4F, 9F)          // cara media
-                .texOffs(134, 22).addBox(-4.5F, -9F, -6.5F, 4F, 4F, 2F)        // ojo izq
-                .texOffs(134, 22).addBox(0.5F, -9F, -6.5F, 4F, 4F, 2F)         // ojo der
-                .texOffs(118, 22).addBox(6F, -11F, -2.5F, 2F, 6F, 5F)          // oreja
-                .texOffs(118, 22).addBox(-8F, -11F, -2.5F, 2F, 6F, 5F)         // oreja
-                .texOffs(148, 22).addBox(-4F, -3F, -4.5F, 8F, 2F, 1F),         // dientes superiores
+                .texOffs(0, 22).addBox(-6F, -12F, -5F, 12F, 5F, 10F)           // craneo ancho (respaldo de la cara)
+                .texOffs(46, 22).addBox(-4.5F, -7F, -4.5F, 9F, 4F, 9F)         // cara media
+                .texOffs(122, 22).addBox(6F, -11F, -2.5F, 2F, 6F, 5F)          // oreja
+                .texOffs(122, 22).addBox(-8F, -11F, -2.5F, 2F, 6F, 5F),        // oreja
                 PartPose.offset(0F, -8F, 0F));
 
         PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
-                .texOffs(86, 22).addBox(-4F, 0F, -7F, 8F, 8F, 7F)
-                .texOffs(148, 22).addBox(-3.5F, -2F, -7F, 7F, 2F, 1F),         // dientes inferiores
+                .texOffs(86, 22).addBox(-4F, 0F, -9F, 8F, 8F, 9F),
                 PartPose.offset(0F, -3F, 3.5F));
 
         // agujas radiales (como en la imagen): salen del centro de la cabeza
@@ -115,6 +112,16 @@ public class SonrienteModel<T extends SonrienteEntity> extends HierarchicalModel
         }
     }
 
+    /** Aplica la cadena de transformaciones hasta la cabeza (para dibujar la cara hi-res). */
+    public void applyHeadTransform(PoseStack ps) {
+        for (ModelPart s : seg) s.translateAndRotate(ps);
+        head.translateAndRotate(ps);
+    }
+
+    public void applyJawTransform(PoseStack ps) {
+        jaw.translateAndRotate(ps);
+    }
+
     @Override
     public ModelPart root() {
         return this.root;
@@ -124,12 +131,13 @@ public class SonrienteModel<T extends SonrienteEntity> extends HierarchicalModel
     public void setupAnim(T e, float limbSwing, float limbSwingAmount, float age, float netHeadYaw, float headPitch) {
         boolean watched = e.isWatched();
         boolean stunned = e.isStunned();
-        boolean aggro = e.isAggressive() && !watched && !stunned;
+        boolean staring = e.isStaring();
+        boolean aggro = e.isAggressive() && !watched && !stunned && !staring;
 
         // ondulacion del cuerpo de gusano
         float spd = stunned ? 0.9F : aggro ? 0.34F : 0.07F;
         float amp = stunned ? 0.32F : aggro ? 0.20F : 0.09F;
-        if (watched) { spd = 0.0F; amp = 0.04F; }
+        if (watched || staring) { spd = 0.0F; amp = 0.03F; }
         amp += limbSwingAmount * 0.15F;
         for (int i = 0; i < 5; i++) {
             float ph = age * spd + limbSwing * 0.9F - i * 0.9F;
@@ -145,7 +153,8 @@ public class SonrienteModel<T extends SonrienteEntity> extends HierarchicalModel
 
         // mandibula: boca siempre entreabierta, desencajada al gritar
         float open = 0.45F + Mth.sin(age * 0.06F) * 0.05F;
-        if (watched) open = 1.0F;
+        if (staring) open = 0.6F + Mth.sin(age * 0.3F) * 0.03F;
+        else if (watched) open = 1.0F;
         else if (stunned) open = 1.1F + Mth.sin(age * 1.6F) * 0.2F;
         else if (aggro) open = 0.85F + Mth.sin(age * 1.1F) * 0.35F;
         jaw.xRot = open;

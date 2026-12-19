@@ -15,7 +15,7 @@ public class ModEntities {
 
     public static final RegistryObject<EntityType<SonrienteEntity>> SONRIENTE = ENTITIES.register("sonriente",
             () -> EntityType.Builder.of(SonrienteEntity::new, MobCategory.MONSTER)
-                    .sized(0.9F, 3.2F)
+                    .sized(1.1F, 4.2F)
                     .clientTrackingRange(10)
                     .build("sonriente"));
 

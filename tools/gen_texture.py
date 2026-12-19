@@ -63,15 +63,15 @@ for (u, w, d, hh) in [(0, 12, 12, 8), (50, 11, 11, 8), (96, 10, 10, 8), (138, 8,
 C = rects(0, 22, 12, 5, 10)
 for k in C: flesh(C[k])
 # ---- cara media (offs 46,22 ; 10x4x9) ----
-M = rects(46, 22, 10, 4, 9)
+M = rects(46, 22, 9, 4, 9)
 for k in M: flesh(M[k])
 solid(M['bottom'], (6, 0, 2), 2)          # paladar negro
 # ---- mandibula (offs 86,22 ; 8x8x7) ----
-J = rects(86, 22, 8, 8, 7)
+J = rects(86, 22, 8, 8, 9)
 for k in J: flesh(J[k], 0.18, 1.1)
 solid(J['top'], (5, 0, 2), 2)              # interior de la boca negro
 # ---- orejas (offs 118,22 ; 2x6x5) ----
-E2 = rects(118, 22, 2, 6, 5)
+E2 = rects(122, 22, 2, 6, 5)
 for k in E2: flesh(E2[k], 0.2, 0.9)
 
 # cuencas oscuras alrededor de los ojos (en craneo y cara media)

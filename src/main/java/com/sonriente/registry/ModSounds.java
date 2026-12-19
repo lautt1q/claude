@@ -27,4 +27,7 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> STEP = reg("step");
     public static final RegistryObject<SoundEvent> MUSIC_AMBIENT = reg("music_ambient");
     public static final RegistryObject<SoundEvent> MUSIC_CHASE = reg("music_chase");
+    public static final RegistryObject<SoundEvent> MUSIC_STARE = reg("music_stare");
+    public static final RegistryObject<SoundEvent> STATIC = reg("static");
+    public static final RegistryObject<SoundEvent> EAS = reg("eas");
 }

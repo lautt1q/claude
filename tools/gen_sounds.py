@@ -146,6 +146,16 @@ def mbox(f, d=3.0):
          + .18*np.sin(2*np.pi*3.01*f*t)*np.exp(-t*6) + .08*np.sin(2*np.pi*5.2*f*t)*np.exp(-t*9))
     return s * np.minimum(1, t/0.002)
 
+
+def tape(x, rate, depth):
+    n = len(x); i = np.arange(n, dtype=np.float64); A = depth*SR/(2*np.pi*rate)
+    idx = np.clip(i + A*np.sin(2*np.pi*rate*i/SR), 0, n-1)
+    if x.ndim == 1: return np.interp(idx, i, x)
+    return np.stack([np.interp(idx, i, x[:, c]) for c in range(x.shape[1])], 1)
+def eas_tone(d):
+    t = T(d); s = (np.sin(2*np.pi*853*t) + np.sin(2*np.pi*960*t)) * 0.5
+    return np.tanh(s*2.2) * np.minimum(1, t/0.01) * np.minimum(1, (d-t)/0.05)
+
 # --- ambiente inquietante: caja de musica desafinada + drones + susurros + gritos lejanos (48 s) ---
 D = 48.0; tt = T(D); n = len(tt); amb = np.zeros((n, 2))
 lfo = lambda r, ph=0: 0.5 + 0.5*np.sin(2*np.pi*r*tt + ph)
@@ -175,6 +185,7 @@ while t0 < D-5:
     add(amb, reverb(wsp, 1.2, .5)*.35, t0, 1, rng.uniform(.1, .9)); t0 += rng.uniform(7, 13)
 for t0, key in [(21.0, 'scream_2'), (39.0, 'scream_1')]:         # gritos muy lejanos
     add(amb, lp(reverb(snd[key], 2.0, .6), 2500)*.16, t0, 1, rng.uniform(.2, .8))
+amb = tape(amb, 0.31, 0.010); amb += (hp(noise(len(amb)), 4000)*0.02)[:, None]
 amb = fade_io(amb, 4, 4); write('music_ambient', norm(amb, .7))
 
 # --- persecucion: 150 bpm, bajos distorsionados, gritos y violines chirriantes (19.2 s) ---
@@ -200,4 +211,22 @@ for b in range(0, nb-8, 16):
 short = scream([(0, 1300), (0.1, 1800), (0.7, 1200)], 0.8, drive=5, growl=90)
 for b in range(2, nb-3, 6):
     add(ch, short, b*beat, .38, rng.uniform(.2, .8))
-ch = fade_io(ch[:int(D*SR)], 0.5, 1.2); write('music_chase', norm(np.tanh(ch*1.4), .78))
+ch = ch[:int(D*SR)]
+for b in range(6, nb-4, 12): add(ch, eas_tone(1.2), b*beat, .22, .5)
+ch = tape(ch, 0.8, 0.006); ch += (hp(noise(len(ch)), 3500)*0.03)[:, None]
+ch = fade_io(ch, 0.5, 1.2); write('music_chase', norm(np.tanh(ch*1.4), .78))
+
+# ---------------- ANALOG HORROR: estatica, tono EAS, musica de "mirada fija" ----------------
+tt = T(2.0); n = len(tt)
+stat = bp(noise(n), 400, 14000)*np.exp(-tt*0.8) + 0.5*np.sin(2*np.pi*(3200-1200*tt)*tt)*(0.5+0.5*np.sin(2*np.pi*23*tt))*np.exp(-tt*1.2)
+write('static', norm(np.tanh(norm(stat, 1)*2.5), .95))
+write('eas', norm(reverb(pad(eas_tone(3.0), 1.0), 1.0, .2) * (0.8+0.2*np.sin(2*np.pi*6*T(4.0))), .9))
+D = 7.0; tt = T(D); n = len(tt)
+st = np.sin(2*np.pi*np.cumsum(np.linspace(40, 130, n))/SR) * 0.9 + 0.4*np.sin(2*np.pi*np.cumsum(np.linspace(41.5, 134, n))/SR)
+st += 0.25*sine(np.linspace(1500, 3600, n)) * np.linspace(0, 1, n)**2
+st += bp(noise(n), 800, 9000) * (np.linspace(0, 1, n)**3) * 0.4
+for k in range(10):
+    tk = k*0.7*(1 - 0.03*k); m = tt >= tk; u = tt[m]-tk
+    st[m] += np.sin(2*np.pi*(45+70*np.exp(-u*25))*u) * np.exp(-u*14) * 0.8
+st = tape(st, 0.5, 0.01)
+write('music_stare', norm(np.tanh(norm(st, 1)*1.8) * np.minimum(1, (D-tt)/.6), .9))

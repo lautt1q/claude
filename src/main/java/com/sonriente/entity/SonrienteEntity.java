@@ -16,8 +16,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -56,6 +58,9 @@ public class SonrienteEntity extends Monster {
     private static final EntityDataAccessor<Boolean> STUNNED =
             SynchedEntityData.defineId(SonrienteEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Boolean> STARING =
+            SynchedEntityData.defineId(SonrienteEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final String K_MUSIC_UNTIL = "sonriente_music_until";
     private static final String K_MUSIC_KIND = "sonriente_music_kind";
     private static final String K_BEAT = "sonriente_beat";
@@ -66,6 +71,8 @@ public class SonrienteEntity extends Monster {
 
     private int teleportCooldown = 200;
     private int stunTicks = 0;
+    private int stareTicks = 0;
+    private int stareCooldown = 0;
 
     public SonrienteEntity(EntityType<? extends SonrienteEntity> type, Level level) {
         super(type, level);
@@ -76,7 +83,7 @@ public class SonrienteEntity extends Monster {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 100.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.40D)      // muy rapido
+                .add(Attributes.MOVEMENT_SPEED, 0.50D)      // muyyy rapido
                 .add(Attributes.ATTACK_DAMAGE, 9.0D)
                 .add(Attributes.FOLLOW_RANGE, 56.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.9D)
@@ -95,7 +102,7 @@ public class SonrienteEntity extends Monster {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, false));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.5D, true));
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.8D, true));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8D));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 32.0F));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
@@ -107,14 +114,16 @@ public class SonrienteEntity extends Monster {
         super.defineSynchedData();
         this.entityData.define(WATCHED, false);
         this.entityData.define(STUNNED, false);
+        this.entityData.define(STARING, false);
     }
 
     public boolean isWatched() { return this.entityData.get(WATCHED); }
     public boolean isStunned() { return this.entityData.get(STUNNED); }
+    public boolean isStaring() { return this.entityData.get(STARING); }
 
     @Override
     protected boolean isImmobile() {
-        return super.isImmobile() || this.entityData.get(WATCHED) || this.entityData.get(STUNNED);
+        return super.isImmobile() || this.entityData.get(WATCHED) || this.entityData.get(STUNNED) || this.entityData.get(STARING);
     }
 
     /** Paraliza a la criatura (rosario / agua bendita). */
@@ -131,12 +140,76 @@ public class SonrienteEntity extends Monster {
         this.stun(stunTicks);
     }
 
+    /** Los huecos de techo bajo no la lastiman (es altisima). */
+    @Override
+    public boolean isInvulnerableTo(DamageSource src) {
+        return src.is(DamageTypes.IN_WALL) || super.isInvulnerableTo(src);
+    }
+
+    @Override
+    public boolean hurt(DamageSource src, float amount) {
+        if (this.stareTicks > 0) endStare(false);
+        return super.hurt(src, amount);
+    }
+
+    /** Al detectarte se queda inmovil MIRANDOTE fijo unos segundos, y despues carga a toda velocidad. */
+    @Override
+    public void setTarget(LivingEntity t) {
+        if (!this.level().isClientSide && t instanceof Player && this.getTarget() == null
+                && this.stareCooldown <= 0 && this.distanceTo(t) > 10.0D && !isStunned()) {
+            startStare();
+        }
+        super.setTarget(t);
+    }
+
+    private void startStare() {
+        this.stareTicks = 90;
+        this.entityData.set(STARING, true);
+        this.getNavigation().stop();
+        ServerLevel sl = (ServerLevel) this.level();
+        long now = sl.getGameTime();
+        for (ServerPlayer sp : sl.players()) {
+            if (sp.isSpectator() || this.distanceTo(sp) > 48.0D) continue;
+            sp.connection.send(new ClientboundStopSoundPacket(ModSounds.MUSIC_AMBIENT.getId(), null));
+            sp.playNotifySound(ModSounds.MUSIC_STARE.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+            sp.playNotifySound(ModSounds.EAS.get(), SoundSource.HOSTILE, 0.6F, 1.0F);
+            sp.getPersistentData().putInt(K_MUSIC_KIND, 3);
+            sp.getPersistentData().putLong(K_MUSIC_UNTIL, now + 140L);
+        }
+    }
+
+    private void endStare(boolean charge) {
+        this.stareTicks = 0;
+        this.entityData.set(STARING, false);
+        this.stareCooldown = 600;
+        if (charge) this.playSound(ModSounds.SCREAM.get(), 4.0F, 0.9F);
+    }
+
+    /** Gira el cuerpo y la cabeza hacia el jugador mas cercano (la mirada fija). */
+    private void faceNearestPlayer() {
+        Player p = this.level().getNearestPlayer(this, 48.0D);
+        if (p == null) return;
+        double dx = p.getX() - this.getX(), dz = p.getZ() - this.getZ(), dy = p.getEyeY() - this.getEyeY();
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        float pitch = (float) (-(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * (180.0D / Math.PI)));
+        this.setYRot(yaw);
+        this.yBodyRot = yaw;
+        this.yHeadRot = yaw;
+        this.setXRot(pitch);
+    }
+
     // ------------------------------------------------------------------ logica
 
     @Override
     public void tick() {
         if (!this.level().isClientSide) {
             if (this.tickCount % 2 == 0) updateSight();
+            if (this.stareCooldown > 0) this.stareCooldown--;
+            if (this.stareTicks > 0) {
+                this.stareTicks--;
+                if (this.stareTicks == 0) endStare(true);
+            }
+            if (isWatched() || isStaring()) faceNearestPlayer();
             if (this.stunTicks > 0) {
                 this.stunTicks--;
                 if (this.tickCount % 12 == 0) {
@@ -200,6 +273,7 @@ public class SonrienteEntity extends Monster {
         if (d < 32.0D && now >= data.getLong(K_SCARE)) {
             data.putLong(K_SCARE, now + 500L);
             sp.playNotifySound(ModSounds.JUMPSCARE.get(), SoundSource.HOSTILE, 1.0F, 0.95F + this.random.nextFloat() * 0.1F);
+            sp.playNotifySound(ModSounds.STATIC.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
             ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new ScarePacket(22, false));
             sp.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, false, false));
             if (d < 14.0D) sp.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 120, 0, false, false));
@@ -219,13 +293,12 @@ public class SonrienteEntity extends Monster {
             if (d > 48.0D) continue;
             CompoundTag data = sp.getPersistentData();
 
-            boolean chase = this.getTarget() == sp && d < 26.0D;
+            boolean chase = this.getTarget() == sp && d < 26.0D && !isStaring();
             long until = data.getLong(K_MUSIC_UNTIL);
             int kind = data.getInt(K_MUSIC_KIND);
             if (chase && (kind != 2 || now >= until)) {
-                if (kind == 1 && now < until) {
-                    sp.connection.send(new ClientboundStopSoundPacket(ModSounds.MUSIC_AMBIENT.getId(), null));
-                }
+                sp.connection.send(new ClientboundStopSoundPacket(ModSounds.MUSIC_AMBIENT.getId(), null));
+                sp.connection.send(new ClientboundStopSoundPacket(ModSounds.MUSIC_STARE.getId(), null));
                 sp.playNotifySound(ModSounds.MUSIC_CHASE.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
                 data.putInt(K_MUSIC_KIND, 2);
                 data.putLong(K_MUSIC_UNTIL, now + CHASE_TICKS);
@@ -243,7 +316,7 @@ public class SonrienteEntity extends Monster {
         }
 
         // gritos constantes mientras te caza (varias variantes, tono aleatorio)
-        if (this.isAggressive() && !isStunned() && this.random.nextInt(9) == 0) {
+        if (this.isAggressive() && !isStunned() && !isStaring() && this.random.nextInt(7) == 0) {
             this.playSound(ModSounds.SCREAM.get(), 3.0F, 0.85F + this.random.nextFloat() * 0.35F);
         }
         // teletransporte a tu espalda
@@ -296,16 +369,16 @@ public class SonrienteEntity extends Monster {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        int r = this.random.nextInt(4);
+        int r = this.random.nextInt(5);
         return r == 0 ? ModSounds.WHISPER.get() : r == 1 ? ModSounds.BREATH.get()
-                : r == 2 ? ModSounds.HOWL.get() : ModSounds.SCREAM.get();
+                : r == 2 ? ModSounds.HOWL.get() : r == 3 ? ModSounds.STATIC.get() : ModSounds.SCREAM.get();
     }
 
     @Override
-    public int getAmbientSoundInterval() { return 120; }
+    public int getAmbientSoundInterval() { return 70; }
 
     @Override
-    protected float getSoundVolume() { return 2.0F; }
+    protected float getSoundVolume() { return 3.0F; }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource src) { return ModSounds.HURT.get(); }

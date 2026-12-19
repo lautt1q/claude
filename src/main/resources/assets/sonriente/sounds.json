@@ -10,5 +10,8 @@
   "heartbeat":     {"sounds": ["sonriente:heartbeat"]},
   "step":          {"sounds": ["sonriente:step"], "subtitle": "subtitles.sonriente.step"},
   "music_ambient": {"sounds": [{"name": "sonriente:music_ambient", "stream": true}]},
+  "static":        {"sounds": ["sonriente:static"], "subtitle": "subtitles.sonriente.static"},
+  "eas":           {"sounds": ["sonriente:eas"], "subtitle": "subtitles.sonriente.eas"},
+  "music_stare":   {"sounds": [{"name": "sonriente:music_stare", "stream": true}]},
   "music_chase":   {"sounds": [{"name": "sonriente:music_chase", "stream": true}]}
 }
