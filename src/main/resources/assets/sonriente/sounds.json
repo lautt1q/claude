@@ -1,0 +1,13 @@
+{
+  "scream":        {"sounds": ["sonriente:scream"],    "subtitle": "subtitles.sonriente.scream"},
+  "hurt":          {"sounds": ["sonriente:hurt"],      "subtitle": "subtitles.sonriente.hurt"},
+  "death":         {"sounds": ["sonriente:death"],     "subtitle": "subtitles.sonriente.death"},
+  "jumpscare":     {"sounds": ["sonriente:jumpscare"], "subtitle": "subtitles.sonriente.jumpscare"},
+  "laugh":         {"sounds": ["sonriente:laugh"],     "subtitle": "subtitles.sonriente.laugh"},
+  "whisper":       {"sounds": ["sonriente:whisper"],   "subtitle": "subtitles.sonriente.whisper"},
+  "breath":        {"sounds": ["sonriente:breath"],    "subtitle": "subtitles.sonriente.breath"},
+  "heartbeat":     {"sounds": ["sonriente:heartbeat"]},
+  "step":          {"sounds": ["sonriente:step"],      "subtitle": "subtitles.sonriente.step"},
+  "music_ambient": {"sounds": [{"name": "sonriente:music_ambient", "stream": true}]},
+  "music_chase":   {"sounds": [{"name": "sonriente:music_chase",   "stream": true}]}
+}
